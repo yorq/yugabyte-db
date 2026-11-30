@@ -2971,7 +2971,7 @@ public class UniverseCRUDHandler {
       Customer customer,
       UniverseDefinitionTaskParams taskParams,
       boolean checkUpdateOptions) {
-
+    validateFipsGFlagsForUpdate(universe, taskParams);
     checkInstanceTypeConsistency(universe);
 
     UniverseDefinitionTaskParams universeDetails = universe.getUniverseDetails();
@@ -3024,7 +3024,6 @@ public class UniverseCRUDHandler {
       }
     }
 
-    validateFipsGFlagsForUpdate(universe, taskParams);
     validateOciInstanceTags(taskParams);
 
     UniverseTaskParams.CommunicationPorts communicationPorts = taskParams.communicationPorts;
