@@ -19,13 +19,11 @@ import com.yugabyte.yw.commissioner.BaseTaskDependencies;
 import com.yugabyte.yw.commissioner.Common;
 import com.yugabyte.yw.commissioner.tasks.params.NodeTaskParams;
 import com.yugabyte.yw.common.NodeUniverseContext;
+import com.yugabyte.yw.common.NodeUniverseManager;
 import com.yugabyte.yw.common.PlatformServiceException;
 import com.yugabyte.yw.common.RetryTaskUntilCondition;
-import com.yugabyte.yw.common.ShellProcessContext;
 import com.yugabyte.yw.common.ShellResponse;
-import com.yugabyte.yw.common.Util;
 import com.yugabyte.yw.common.config.UniverseConfKeys;
-import com.yugabyte.yw.models.Provider;
 import com.yugabyte.yw.models.Universe;
 import com.yugabyte.yw.models.helpers.NodeDetails;
 import java.time.Duration;
@@ -94,11 +92,12 @@ public class WaitForClockSync extends NodeTaskBase {
         NodeUniverseContext.builder()
             .universe(universe)
             .node(node)
-            .shellProcessContext(ShellProcessContext.DEFAULT)
+            .shellProcessContext(NodeUniverseManager.DEFAULT_CONTEXT)
             .userIntent(taskParams().userIntent)
             .build();
-    Provider provider = Util.getProviderByAz(node.azUuid);
-    if (provider.getCloudCode() == Common.CloudType.local) {
+    Common.CloudType providerType =
+        universe.getCluster(node.placementUuid).getProviderCloudType(node);
+    if (providerType == Common.CloudType.local) {
       log.info("Skipping sync for local provider");
       return;
     }

@@ -176,8 +176,9 @@ public class AnsibleDestroyServer extends NodeTaskBase {
           universe.getUniverseUUID());
       return;
     }
-    Provider provider = Util.getProviderByAz(nodeDetails.azUuid);
-    CloudType cloudType = provider.getCloudCode();
+    UniverseDefinitionTaskParams.Cluster cluster =
+        universe.getUniverseDetails().getClusterByUuid(nodeDetails.placementUuid);
+    CloudType cloudType = cluster.getProviderCloudType(nodeDetails);
     if (cloudType == Common.CloudType.onprem
         && (nodeDetails.cloudInfo == null
             || StringUtils.isEmpty(nodeDetails.cloudInfo.private_ip))) {
@@ -193,6 +194,7 @@ public class AnsibleDestroyServer extends NodeTaskBase {
     }
     boolean cleanupFailed = true;
     try {
+      Provider provider = Util.getProviderForNode(nodeDetails, cluster);
       boolean cleanupOnly =
           provider.getCloudCode() == CloudType.onprem
               && NodeAgentClient.isCloudTypeSupported(provider.getCloudCode());

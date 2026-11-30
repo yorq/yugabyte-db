@@ -1268,10 +1268,11 @@ public abstract class UniverseDefinitionTaskBase extends UniverseTaskBase {
   public void createUpdateInstanceTagsTasks(
       Collection<NodeDetails> nodes, Map<String, String> tagsToSet, String deleteTags) {
     SubTaskGroup subTaskGroup = createSubTaskGroup("InstanceActions");
+    Universe universe = getUniverse();
     for (NodeDetails node : nodes) {
       InstanceActions.Params params = new InstanceActions.Params();
-      UserIntent userIntent = taskParams().getClusterByUuid(node.placementUuid).userIntent;
-      params.userIntent = userIntent;
+      // A v1 edit (and the rollback that reuses its params) may carry only the edited cluster.
+      params.userIntent = getUserIntentForNodeOf(universe, node);
       params.type = NodeManager.NodeCommandType.Tags;
       // Add the node name.
       params.nodeName = node.nodeName;
@@ -3560,7 +3561,11 @@ public abstract class UniverseDefinitionTaskBase extends UniverseTaskBase {
             params.nodeUuid = node.nodeUuid;
             params.azUuid = node.azUuid;
             params.placementUuid = node.placementUuid;
-            params.userIntent = parentTaskParams.getClusterByUuid(node.placementUuid).userIntent;
+            Cluster parentCluster = parentTaskParams.getClusterByUuid(node.placementUuid);
+            params.userIntent =
+                parentCluster != null
+                    ? parentCluster.userIntent
+                    : getUserIntentForExistingNode(Universe.getOrBadRequest(universeUuid), node);
             params.clusters = parentTaskParams.clusters;
             InstanceExistCheck task = createTask(InstanceExistCheck.class);
             task.initialize(params);

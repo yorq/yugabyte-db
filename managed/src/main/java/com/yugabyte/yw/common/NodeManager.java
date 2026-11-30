@@ -237,7 +237,11 @@ public class NodeManager extends DevopsBase {
               "Node {} not found, using placementUuid {} to resolve cluster.",
               nodeTaskParam.nodeName,
               nodeTaskParam.placementUuid);
-          return cluster.userIntent;
+          NodeDetails probe = new NodeDetails();
+          probe.nodeName = nodeTaskParam.nodeName;
+          probe.placementUuid = nodeTaskParam.placementUuid;
+          probe.azUuid = nodeTaskParam.azUuid;
+          return universe.getUserIntentForNode(probe);
         }
       }
       Iterator<NodeDetails> nodeIter = universe.getUniverseDetails().nodeDetailsSet.iterator();
@@ -246,8 +250,9 @@ public class NodeManager extends DevopsBase {
       }
       nodeDetails = nodeIter.next();
       log.info("Node {} not found, so using {}.", nodeTaskParam.nodeName, nodeDetails.nodeName);
+      return universe.getUniverseDetails().getClusterByUuid(nodeDetails.placementUuid).userIntent;
     }
-    return universe.getUniverseDetails().getClusterByUuid(nodeDetails.placementUuid).userIntent;
+    return universe.getUserIntentForNode(nodeDetails);
   }
 
   private List<String> getCloudArgs(
@@ -2284,8 +2289,6 @@ public class NodeManager extends DevopsBase {
           }
           if (taskParam.shouldCheckVolumeAttached()) {
             NodeDetails node = universe.getNode(taskParam.nodeName);
-            UniverseDefinitionTaskParams.Cluster cluster = universe.getCluster(node.placementUuid);
-
             DeviceInfo deviceInfo = null;
             if (node != null
                 && userIntent != null

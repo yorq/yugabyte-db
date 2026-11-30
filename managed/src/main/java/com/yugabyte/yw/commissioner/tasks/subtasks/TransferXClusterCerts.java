@@ -16,7 +16,7 @@ import com.yugabyte.yw.commissioner.tasks.XClusterConfigTaskBase;
 import com.yugabyte.yw.commissioner.tasks.params.NodeTaskParams;
 import com.yugabyte.yw.common.NodeManager.NodeCommandType;
 import com.yugabyte.yw.common.NodeUniverseContext;
-import com.yugabyte.yw.common.ShellProcessContext;
+import com.yugabyte.yw.common.NodeUniverseManager;
 import com.yugabyte.yw.common.ShellResponse;
 import com.yugabyte.yw.common.Util;
 import com.yugabyte.yw.models.Universe;
@@ -168,7 +168,7 @@ public class TransferXClusterCerts extends NodeTaskBase {
           NodeUniverseContext.builder()
               .universe(destinationUniverse)
               .node(node)
-              .shellProcessContext(ShellProcessContext.DEFAULT)
+              .shellProcessContext(NodeUniverseManager.DEFAULT_CONTEXT)
               .userIntent(taskParams().userIntent)
               .build();
 

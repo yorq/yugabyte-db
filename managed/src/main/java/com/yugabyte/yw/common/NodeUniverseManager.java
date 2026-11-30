@@ -999,13 +999,7 @@ public class NodeUniverseManager extends DevopsBase {
     ShellProcessContext shellProcessContext = context.getShellProcessContext();
     UniverseDefinitionTaskParams.Cluster cluster =
         universe.getUniverseDetails().getClusterByUuid(node.placementUuid);
-    UserIntent userIntent = context.getUserIntent();
-    if (userIntent == null) {
-      userIntent = cluster.userIntent;
-    }
     CloudType cloudType = universe.getNodeDeploymentMode(node);
-    UUID providerUUID = cluster.getProviderUUIDForNode(node);
-    String accessKeyCode = userIntent.getAccessKeyCodeForProvider(providerUUID);
     if (cloudType == CloudType.kubernetes) {
       Map<String, String> k8sConfig =
           KubernetesUtil.getKubernetesConfigPerPod(
@@ -1023,6 +1017,17 @@ public class NodeUniverseManager extends DevopsBase {
           shellProcessContext.isUseSshConnectionOnly()
               ? Optional.empty()
               : maybeUpgradeAndGetNodeAgent(universe, node);
+      UserIntent userIntent = null;
+      UUID providerUUID = null;
+      String accessKeyCode = null;
+      if (optional.isEmpty()) {
+        userIntent = context.getUserIntent();
+        if (userIntent == null) {
+          userIntent = universe.getUserIntentForNode(node);
+        }
+        providerUUID = cluster.getProviderUUIDForNode(node);
+        accessKeyCode = userIntent.getAccessKeyCodeForProvider(providerUUID);
+      }
       if (optional.isPresent()) {
         NodeAgent nodeAgent = optional.get();
         commandArgs.add("rpc");
