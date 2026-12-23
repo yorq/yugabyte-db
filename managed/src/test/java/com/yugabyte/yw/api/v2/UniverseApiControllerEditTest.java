@@ -661,6 +661,68 @@ public class UniverseApiControllerEditTest extends UniverseTestBase {
     assertNoNodeSettings(userIntent.getProviderSpecification(secondProvider.getUuid()));
   }
 
+  // Node settings become required once an edit places nodes in the provider.
+  private void assertPlacingProviderWithoutNodeSettingsRejected(
+      UUID targetUniverseUuid, ClusterEditSpec clusterEditSpec) {
+    UniverseEditSpec universeEditSpec =
+        new UniverseEditSpec().expectedUniverseVersion(-1).clusters(List.of(clusterEditSpec));
+    ApiException ex =
+        assertThrows(
+            ApiException.class,
+            () ->
+                new UniverseApi()
+                    .editUniverse(customer.getUuid(), targetUniverseUuid, universeEditSpec));
+    assertEquals(400, ex.getCode());
+    assertThat(ex.getResponseBody(), containsString("nodesSpecs.tserverSpecification must be set"));
+    verify(mockCommissioner, never())
+        .submit(eq(TaskType.EditUniverse), any(UniverseDefinitionTaskParams.class));
+  }
+
+  @Test
+  public void testEditUniverseV2AddPlacedProviderSpecWithoutNodeSettings()
+      throws ApiException, IOException {
+    setNewUIEnabled();
+    UUID multiUniverseUuid = setupUniverse(true);
+    Provider duplicate = createDuplicateProvider();
+    ClusterSpec primaryClusterSpec = getPrimaryClusterSpec(multiUniverseUuid);
+
+    assertPlacingProviderWithoutNodeSettingsRejected(
+        multiUniverseUuid,
+        new ClusterEditSpec()
+            .uuid(primaryClusterSpec.getUuid())
+            .addProviderSpecsItem(new ClusterPerProviderSpec().provider(duplicate.getUuid()))
+            .partitionsSpec(partitionsMovedToProvider(primaryClusterSpec, duplicate)));
+  }
+
+  // The provider was added without node settings earlier; this edit only changes the placement.
+  @Test
+  public void testEditUniverseV2PlaceStoredProviderSpecWithoutNodeSettings()
+      throws ApiException, IOException {
+    Provider duplicate = createDuplicateProvider();
+    UUID multiUniverseUuid = setupUniverseWithUnplacedProvider(duplicate);
+    ClusterSpec primaryClusterSpec = getPrimaryClusterSpec(multiUniverseUuid);
+
+    assertPlacingProviderWithoutNodeSettingsRejected(
+        multiUniverseUuid,
+        new ClusterEditSpec()
+            .uuid(primaryClusterSpec.getUuid())
+            .partitionsSpec(partitionsMovedToProvider(primaryClusterSpec, duplicate)));
+  }
+
+  // The partitions of the primary cluster, with the first one moved to the given provider.
+  private List<ClusterPartitionSpec> partitionsMovedToProvider(
+      ClusterSpec primaryClusterSpec, Provider target) {
+    List<ClusterPartitionSpec> partitions = primaryClusterSpec.getPartitionsSpec();
+    ClusterPartitionSpec moved = partitions.get(0);
+    moved.setPlacement(
+        new ClusterPlacementSpec()
+            .cloudList(
+                List.of(
+                    placementFromProvider(
+                        target.getUuid(), 1, 6, moved.getReplicationFactor()))));
+    return partitions;
+  }
+
   private ClusterSpec getPrimaryClusterSpec(UUID targetUniverseUuid) throws ApiException {
     return new UniverseApi()
         .getUniverse(customer.getUuid(), targetUniverseUuid).getSpec().getClusters().stream()

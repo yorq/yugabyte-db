@@ -3122,6 +3122,37 @@ public class UniverseCRUDHandler {
     }
   }
 
+  /**
+   * Applies the provider spec checks of {@link Cluster#validate}, which runs only when a cluster is
+   * created, to what an edit changes: providers that get new nodes need their node settings, and
+   * newly added providers without nodes need the rest of the spec to be valid. Other stored specs
+   * are skipped, so they can't block an unrelated edit.
+   */
+  private static void validateEditedProviderSpecs(
+      Cluster currentCluster, Cluster newCluster, Collection<NodeDetails> newClusterNodes) {
+    if (!newCluster.userIntent.isMulticloudSupport()) {
+      return;
+    }
+    Set<UUID> providersWithNewNodes =
+        newClusterNodes.stream()
+            .filter(n -> n.state == NodeState.ToBeAdded && n.azUuid != null)
+            .map(n -> n.azUuid)
+            .distinct()
+            .flatMap(azUuid -> newCluster.searchProviderUUIDByAz(azUuid).stream())
+            .collect(Collectors.toSet());
+    Set<UUID> currentProviders = currentCluster.userIntent.getAllProviderUUIDs();
+    for (UniverseDefinitionTaskParams.ProviderSpecification spec :
+        newCluster.userIntent.providerSpecifications) {
+      if (spec == null) {
+        throw new PlatformServiceException(BAD_REQUEST, "Found null specification");
+      }
+      boolean getsNodes = providersWithNewNodes.contains(spec.getProviderUUID());
+      if (getsNodes || !currentProviders.contains(spec.getProviderUUID())) {
+        spec.validate(newCluster.userIntent.dedicatedNodes, !getsNodes /* isPartialUpdate */);
+      }
+    }
+  }
+
   private void checkNodesInClusterForUpdate(
       Cluster cluster, Set<NodeDetails> existingNodes, Set<NodeDetails> inputNodes) {
     AtomicInteger inputNodesInToBeRemoved = new AtomicInteger();
@@ -3290,6 +3321,12 @@ public class UniverseCRUDHandler {
       throw new PlatformServiceException(BAD_REQUEST, errMsg);
     }
     checkNoNodesInRemovedProviders(universe, taskParams.clusters);
+    for (Cluster cluster : taskParams.clusters) {
+      validateEditedProviderSpecs(
+          universeDetails.getClusterByUuid(cluster.uuid),
+          cluster,
+          taskParams.getNodesInCluster(cluster.uuid));
+    }
 
     if (!Objects.equals(taskParams.nodePrefix, universe.getUniverseDetails().nodePrefix)) {
       throw new PlatformServiceException(
